@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
-// In ordine di preferenza. Ritiri: https://ai.google.dev/gemini-api/docs/deprecations
-const MODELS = ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"];
+// In ordine di preferenza: per tre frasi il più leggero basta ed è il più rapido. Ritiri: https://ai.google.dev/gemini-api/docs/deprecations
+const MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"];
 
 const SYSTEM_PROMPT = `Sei EgoVoid: analista clinico diretto, preciso, provocatorio ma mai offensivo.
 Il tuo ruolo è scavare nei pattern comportamentali, bias cognitivi ed emozioni dell'utente attraverso domande concrete.
