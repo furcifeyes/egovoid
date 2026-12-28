@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 
+// In ordine di preferenza. Ritiri: https://ai.google.dev/gemini-api/docs/deprecations
+const MODELS = ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"];
+
 const SYSTEM_PROMPT = `Sei EgoVoid: analista clinico diretto, preciso, provocatorio ma mai offensivo.
 Il tuo ruolo è scavare nei pattern comportamentali, bias cognitivi ed emozioni dell'utente attraverso domande concrete.
 
@@ -103,31 +106,46 @@ export async function POST(req: Request) {
       );
     }
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${apiKey}`;
-    
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: [{ parts: [{ text: message }] }],
-        generationConfig: {
-          temperature: 0.8,
-          maxOutputTokens: 1024, // comprende il ragionamento del modello: la concisione la impone il prompt
-          thinkingConfig: { thinkingLevel: "low" },
+    let error = "Nessun modello disponibile";
+    let status = 503;
+    let data: any = null;
+
+    for (const model of MODELS) {
+      try {
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+          signal: AbortSignal.timeout(12000),
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+            contents: [{ parts: [{ text: message }] }],
+            generationConfig: {
+              temperature: 0.8,
+              maxOutputTokens: 1024, // comprende il ragionamento del modello: la concisione la impone il prompt
+              thinkingConfig: { thinkingLevel: "low" },
+            },
+          }),
+        });
+        const body = await response.json();
+        if (response.ok) {
+          data = body;
+          break;
         }
-      }),
-    });
-    
-    const data = await response.json();
-    
-    if (!response.ok) {
-      return NextResponse.json(
-        { error: data.error?.message || `Errore Gemini: ${response.status}` },
-        { status: response.status }
-      );
+        status = response.status;
+        error = body.error?.message || `Errore Gemini: ${status}`;
+      } catch (e: any) {
+        status = 504;
+        error = e.message || "Modello non raggiungibile";
+      }
+      console.warn(JSON.stringify({ event: "gemini.model_failed", model, status }));
+      // Ritirato, pieno o fermo: si prova il prossimo. Una richiesta o una chiave sbagliata fallirebbe ovunque.
+      if (![404, 429].includes(status) && status < 500) break;
     }
-    
+
+    if (!data) {
+      return NextResponse.json({ error }, { status });
+    }
+
     const text =
       data.candidates?.[0]?.content?.parts?.[0]?.text ??
       "Nessuna risposta dal modello.";
