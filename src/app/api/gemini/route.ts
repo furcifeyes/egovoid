@@ -103,7 +103,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${apiKey}`;
     
     const response = await fetch(url, {
       method: "POST",
@@ -113,7 +113,8 @@ export async function POST(req: Request) {
         contents: [{ parts: [{ text: message }] }],
         generationConfig: {
           temperature: 0.8,
-          maxOutputTokens: 200, // Ridotto da 300 a 200 per forzare concisione
+          maxOutputTokens: 1024, // comprende il ragionamento del modello: la concisione la impone il prompt
+          thinkingConfig: { thinkingLevel: "low" },
         }
       }),
     });
